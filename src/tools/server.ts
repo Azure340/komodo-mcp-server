@@ -89,7 +89,7 @@ export const listServersTool = defineTool({
 export const getServerStatsTool = defineTool({
   name: "komodo_server_stats",
   description:
-    "Get server health status and state. Returns whether the Periphery agent is reachable and the server is healthy. For detailed system metrics, use komodo_server_info.",
+    "Get server health status, state, and system metrics (CPU, load, memory, swap, disks, network) plus system information (OS, kernel, CPU model, cores). System metrics/info are best-effort enrichment and are omitted when unavailable.",
   input: z.object({
     server: serverIdSchema.describe(PARAM_DESCRIPTIONS.SERVER_ID_FOR_STATS),
   }),
@@ -105,7 +105,30 @@ export const getServerStatsTool = defineTool({
       () => komodo.client.read("GetServerState", { server: args.server }),
       abortSignal,
     );
-    const payload = { server: args.server, status: stats.status };
+    const payload: { server: string; status: string; system?: unknown; info?: unknown } = {
+      server: args.server,
+      status: stats.status,
+    };
+    // Best-effort enrichment with system metrics + OS info. A failure here
+    // must not fail the health/state read above, so omit the field instead.
+    try {
+      payload.system = await wrapApiCall(
+        `get system stats for server '${args.server}'`,
+        () => komodo.client.read("GetSystemStats", { server: args.server }),
+        abortSignal,
+      );
+    } catch {
+      // Best-effort enrichment: leave system unset on failure.
+    }
+    try {
+      payload.info = await wrapApiCall(
+        `get system information for server '${args.server}'`,
+        () => komodo.client.read("GetSystemInformation", { server: args.server }),
+        abortSignal,
+      );
+    } catch {
+      // Best-effort enrichment: leave info unset on failure.
+    }
     return structured(payload, { text: renderServerStats(payload) });
   },
 });

@@ -37,11 +37,23 @@ export const containerActionInputSchema = z.object({
 // Output Schemas
 // ============================================================================
 
+/** Per-container resource usage, when Core includes it in list responses. */
+export const containerStatsSchema = z.object({
+  name: z.string().describe("Container name"),
+  cpu_perc: z.string().describe("CPU usage percentage (Docker stats format)"),
+  mem_perc: z.string().describe("Memory usage percentage of the container limit"),
+  mem_usage: z.string().describe("Memory used / limit (Docker stats format)"),
+  net_io: z.string().describe("Network I/O (received / sent)"),
+  block_io: z.string().describe("Block I/O (read / written)"),
+  pids: z.string().describe("Process count"),
+});
+
 /** Compact summary of a single container as returned in list/inspect responses. */
 export const containerSummarySchema = z.object({
   name: z.string().describe("Container name"),
   state: z.string().optional().describe("Container runtime state (running, exited, paused, ...) when known"),
   image: z.string().optional().describe("Image reference the container is running"),
+  stats: containerStatsSchema.optional().describe("Resource usage stats, when provided by Core"),
 });
 
 /** Output of `komodo_container_list`. */

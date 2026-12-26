@@ -119,6 +119,8 @@ export const serverStatsOutputSchema = z
   .object({
     server: z.string().describe("Server ID"),
     status: z.string().describe("Health status reported by Periphery"),
+    system: z.unknown().optional().describe("System stats (CPU, load, memory, swap, disks, network) when available"),
+    info: z.unknown().optional().describe("System information (OS, kernel, CPU model, cores) when available"),
     resourceLink: resourceLinkSchema.optional(),
   })
   .describe("Server health and status snapshot");
