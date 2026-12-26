@@ -113,13 +113,19 @@ interface ContainerListItem {
   readonly name: string;
   readonly state?: string;
   readonly image?: string;
+  readonly stats?: { readonly cpu_perc?: string; readonly mem_perc?: string; readonly mem_usage?: string };
 }
 
 export function renderContainerList(payload: { items: readonly ContainerListItem[]; page?: PageInfo }): string {
   const { items, page } = payload;
   const header = `${RESPONSE_ICONS.CONTAINER} Containers (${items.length})`;
   if (items.length === 0) return `${header}\n\nNo containers found.`;
-  const rows = items.map((c) => `• ${c.name} (${stateBadge(c.state)}) — ${c.image ?? "Unknown image"}`).join("\n");
+  const rows = items
+    .map(
+      (c) =>
+        `• ${c.name} (${stateBadge(c.state)}) — ${c.image ?? "Unknown image"}${c.stats ? ` · CPU ${c.stats.cpu_perc ?? "?"} · MEM ${c.stats.mem_perc ?? "?"}${c.stats.mem_usage ? ` (${c.stats.mem_usage})` : ""}` : ""}`,
+    )
+    .join("\n");
   return `${header}\n\n${rows}${pageFooter(page, items.length)}`;
 }
 
@@ -220,8 +226,37 @@ export function renderServerInfo(payload: ServerInfoPayload): string {
   return `${header}\n\n${jsonBlock(payload.info)}`;
 }
 
-export function renderServerStats(payload: { server: string; status: string }): string {
-  return `${RESPONSE_ICONS.SERVER} Server "${payload.server}" status\n\n• Status: ${stateBadge(payload.status)}`;
+export function renderServerStats(payload: {
+  server: string;
+  status: string;
+  system?: unknown;
+  info?: unknown;
+}): string {
+  let out = `${RESPONSE_ICONS.SERVER} Server "${payload.server}" status\n\n• Status: ${stateBadge(payload.status)}`;
+  const s = payload.system as
+    | {
+        cpu_perc?: number;
+        mem_used_gb?: number;
+        mem_total_gb?: number;
+        disks?: Array<{ used_gb?: number; total_gb?: number }>;
+      }
+    | undefined;
+  if (s && typeof s.cpu_perc === "number") {
+    const mem =
+      typeof s.mem_used_gb === "number" && typeof s.mem_total_gb === "number"
+        ? ` · MEM ${s.mem_used_gb.toFixed(1)}/${s.mem_total_gb.toFixed(1)} GB`
+        : "";
+    const disk =
+      s.disks && s.disks[0] && typeof s.disks[0].used_gb === "number"
+        ? ` · DISK ${s.disks[0].used_gb.toFixed(0)}/${s.disks[0].total_gb?.toFixed(0)} GB`
+        : "";
+    out += `\n• CPU: ${s.cpu_perc.toFixed(1)}%${mem}${disk}`;
+  }
+  const info = payload.info as { os?: string; kernel?: string; cpu_brand?: string } | undefined;
+  if (info && (info.os || info.cpu_brand)) {
+    out += `\n• ${[info.cpu_brand, info.os, info.kernel].filter(Boolean).join(" · ")}`;
+  }
+  return out;
 }
 
 // ============================================================================

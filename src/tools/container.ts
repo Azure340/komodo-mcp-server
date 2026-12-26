@@ -75,7 +75,7 @@ const INSPECT_CONTAINER_READ = "InspectDockerContainer" as unknown as "InspectCo
 export const listContainersTool = defineTool({
   name: "komodo_container_list",
   description:
-    "List all containers on a server, including running, stopped, and paused containers. Shows container name, state, and image.",
+    "List all containers on a server, including running, stopped, and paused containers. Shows container name, state, image, and resource stats (CPU/mem) when Core provides them.",
   input: z
     .object({
       server: serverIdSchema.describe(PARAM_DESCRIPTIONS.SERVER_ID_TO_LIST_CONTAINERS),
@@ -99,6 +99,7 @@ export const listContainersTool = defineTool({
       name: c.name,
       state: c.state,
       ...(c.image ? { image: c.image } : {}),
+      ...(c.stats ? { stats: c.stats } : {}),
     }));
 
     const { items, page } = paginate(allItems, args.cursor, args.page_size);
